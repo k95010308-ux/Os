@@ -1,0 +1,826 @@
+CREATOROS_TECHNICAL_RECOVERY_MASTER_TASK
+Version: 1.0
+Date: 2026-12-07
+Purpose: Controlled technical diagnosis, recovery, integration validation, and AI infrastructure management improvement.
+
+============================================================
+0. PRIMARY OBJECTIVE
+============================================================
+
+Perform a complete, evidence-based technical recovery of the EXISTING CreatorOS application.
+
+The objective is to make the current application reliably usable from project creation through final video preview/export, while preserving its existing architecture, interface foundations, navigation, persistence model, and working functionality.
+
+This is NOT a request to rebuild CreatorOS from scratch.
+This is NOT a request to redesign the entire application.
+This is NOT permission to delete existing data, replace the database, remove modules, or silently change the architecture.
+
+First inspect the actual current code, configuration, database, storage, API routes, runtime environment, and user-facing behavior. Do not assume that old audit reports accurately describe the current state. Treat previous reports as historical evidence only and verify every important finding against the current application.
+
+The work must proceed in controlled stages. For each stage:
+1. Inspect and reproduce the problem.
+2. Identify the root cause using code and runtime evidence.
+3. Propose the smallest safe correction.
+4. Implement only the scoped correction.
+5. Run relevant acceptance tests and regression tests.
+6. Record evidence and the result.
+7. Continue only when the stage passes or when the user explicitly authorizes a different path.
+
+Use these result statuses:
+- PASS: the required behavior was demonstrated successfully with evidence.
+- FAIL: the required behavior did not work.
+- BLOCKED: a real external dependency, credential, quota, service, or environment limitation prevents completion.
+- NOT TESTED: no valid test was performed.
+- WARNING: functionality works but has a documented limitation.
+
+Do not report PASS based only on static code inspection, mocked responses, synthetic tests, placeholder data, green UI badges, or a successful HTTP response. A real generation stage passes only when it produces a valid, usable artifact and the artifact can be consumed by the next required stage.
+
+============================================================
+1. NON-NEGOTIABLE PRESERVATION AND SAFETY RULES
+============================================================
+
+1. Preserve the existing Stage 1 interface foundations and Stage 2 persistence/navigation/architecture. Do not replace them with a new application structure.
+2. Preserve the existing module boundaries and dependency inversion principles.
+3. Modules must depend on stable contracts/interfaces, not on concrete implementations of other modules or a single AI provider.
+4. Keep provider integrations replaceable through adapters. A failure or quota limit at one provider must not make the whole application structurally dependent on that provider.
+5. Preserve existing working functionality, especially any currently working Story Lab and Voice Studio behavior. Do not regress working features while fixing another module.
+6. Do not perform a broad rewrite merely because it is easier than diagnosing a defect.
+7. Do not silently delete, overwrite, reset, or migrate user data.
+8. Do not delete projects, artifacts, media, backups, provider registry records, or settings as a cleanup shortcut.
+9. Do not run destructive database migrations, replace storage, remove backups, or perform irreversible cleanup without explicit user approval.
+10. Ordinary, reversible, narrowly scoped code fixes are permitted when supported by diagnosis and regression tests.
+11. If an architectural change is genuinely necessary, explain the evidence, affected contracts, migration/rollback plan, and request approval before implementing it.
+12. Never expose API keys, tokens, passwords, or other secrets in UI, logs, reports, or exported TXT files. Mask secret values.
+13. Never silently switch to a paid provider or trigger billing. No paid fallback without explicit user consent.
+14. Do not claim that a local service is connected merely because its address or model appears in a registry.
+15. Do not invent provider endpoints, credentials, capabilities, free-tier limits, or model availability.
+16. Keep a backup/recovery path before any operation that could affect persistent data.
+
+============================================================
+2. CURRENT USER-REPORTED PROBLEMS THAT MUST BE REPRODUCED
+============================================================
+
+Treat the following as reported symptoms requiring investigation, not as already-proven root causes:
+
+A. General application and workflow
+- Creating a new project does not reliably work or the expected workflow cannot be completed.
+- Some modules or stages appear to show successful/green test states, but the user still cannot proceed to the next stage.
+- The application sometimes returns server-not-responding/backend errors.
+- Some API calls return HTML where the client expects JSON.
+- It is unclear whether failures originate in the provider, API adapter, backend route, response parsing, storage, job handling, or module handoff.
+
+B. Voice Studio
+- Voice generation has previously worked, but some scenes were not processed and required manual generation.
+- Recent audio output can sound extremely high-pitched, distorted, or like ultrasonic noise rather than intelligible speech.
+- Local WAV output and/or playback may be involved, but do not assume WAV itself is the root cause.
+- Investigate the entire audio pipeline: provider response, raw PCM versus WAV container, sample rate, bit depth, channel count, encoding, decoding, resampling, file writing, storage path, browser playback, scene segmentation, batching, retries, and final assembly.
+- Verify that every expected scene receives a valid audio artifact.
+- Failed scenes must be individually visible and retryable without regenerating successful scenes unnecessarily.
+- Jobs must be resumable where technically possible, and duplicate artifacts must be prevented.
+
+C. Visual Studio
+- Generated images do not reliably correspond to the actual story scenes.
+- Investigate whether correct Story Lab scene data, IDs, order, character descriptions, locations, events, genre, atmosphere, and visual style reach Visual Studio.
+- Inspect prompt construction, provider request/response, image decoding, file storage, artifact metadata, and scene-to-image mapping.
+- Each generated image must be associated with the correct scene.
+- Preserve character, location, and visual-style continuity where the selected provider supports it.
+- Do not accept generic/random images as proof of scene-specific generation.
+
+D. AI Producer
+- The final composition workflow does not reliably produce a usable result.
+- Verify whether the Producer performs actual composition or merely concatenates files, updates status, or simulates success.
+- It must create a real playable MP4 with scene timing, image/audio association, narration synchronization, transitions where supported, and audio mixing.
+- Support voice, background music, ambience, and sound effects where valid source assets exist.
+- Subtitles must be optional.
+- Final output must be checked with actual media validation tools and played/previewed, not merely registered in the database.
+
+E. AI Providers
+- The current AI Providers interface exposes many technical details and is difficult for an ordinary user to understand.
+- It includes concepts such as operating systems, hardware profiles, RAM/GPU/disk, runtimes, quantization, compatibility, and local server/tunnel configuration.
+- These concepts may be useful for internal diagnostics, but ordinary users should not have to configure them to use CreatorOS.
+- Inspect the current implementation before changing it. Preserve useful registry data and working functionality.
+- The intended behavior is for CreatorOS to manage AI infrastructure automatically wherever the environment and permissions allow.
+
+F. Existing audit concerns to verify afresh
+- Previous reports mentioned unavailable local endpoints, hosted free tier configuration, Gemini quota/rate limits, interrupted background jobs, media records with missing files, and media registered in the database but absent on disk.
+- These are historical leads only. Verify current database, storage mounts, paths, logs, provider configuration, and runtime state before declaring any issue current.
+- Previous reports also showed that synthetic tests could pass while no real end-to-end project was tested. Correct this weakness.
+
+============================================================
+3. ARCHITECTURE AND MODULE CONTRACTS
+============================================================
+
+Preserve the production pipeline:
+
+1. AI Story Lab
+2. Voice Studio
+3. Visual Studio
+4. Subtitle Studio (optional)
+5. AI Producer
+6. Final Video Preview / Export
+
+The order of production does not mean modules should be directly coupled to each other.
+
+AI Story Lab is the source of truth for the approved story structure, including:
+- project identity and shared project context;
+- script and script versions;
+- genre, tone, atmosphere, language, and target audience;
+- scene IDs and scene order;
+- scene descriptions, events, characters, and locations;
+- any structured visual/narrative metadata needed by downstream modules.
+
+Voice Studio consumes the confirmed script/scene artifacts through a stable contract. It must not depend on Visual Studio internals.
+
+Visual Studio consumes the confirmed Story Lab scene data through a stable contract. It must not depend on Voice Studio internals.
+
+Subtitle Studio consumes the approved script and, where relevant, timing/transcription data. It is optional and must not block production when disabled.
+
+AI Producer consumes confirmed, validated audio and visual artifacts, plus subtitles only when enabled. It must not depend on the internal implementation of Story Lab, Voice Studio, Visual Studio, or a specific provider.
+
+Use stable IDs and explicit artifact metadata:
+- projectId;
+- module/source;
+- artifactId;
+- versionId;
+- sceneId where relevant;
+- sequence/order;
+- language;
+- media type and MIME/content type;
+- file format;
+- storage reference/path;
+- duration and technical media metadata where relevant;
+- provider/model attribution where available;
+- generation status;
+- approval status;
+- creation/update timestamps.
+
+All modules must use the same project context and compatible IDs. Do not rely on fragile title matching, array position alone, or transient frontend state to associate artifacts.
+
+Define and validate the contracts at module boundaries. Reject malformed or incomplete payloads with clear errors. Do not silently substitute unrelated data.
+
+============================================================
+4. APPROVAL, VERSIONING, AND HANDOFF RULES
+============================================================
+
+These rules are mandatory:
+
+1. Each module may produce multiple versions/attempts of an artifact.
+2. The user must be able to review, compare, edit where supported, retry, and select an output.
+3. Only an explicit Save/Confirm/Approve action may approve an artifact for downstream use.
+4. Once the user confirms a valid artifact, the system may automatically pass it to the next module. Do not require a redundant manual “Send” action.
+5. Never pass an unapproved, unfinished, invalid, or partially generated artifact to the next module.
+6. A module must not be marked Approved or Complete merely because a request was sent or a job was queued.
+7. If required inputs are missing, invalid, or unapproved, block handoff and show exactly what is missing.
+8. Optional subtitles must not block the Producer when subtitles are disabled.
+9. A failed scene must not invalidate already successful scenes unless the module contract requires a complete set.
+10. Prevent duplicate handoffs and duplicate generation caused by retries, refreshes, or repeated button presses.
+11. Persist job and artifact states so that refreshes and recoverable server restarts do not silently lose progress.
+12. The UI status must reflect backend truth. Do not display green success states based only on optimistic frontend updates.
+
+Use explicit states such as Draft, Generating, Partially Complete, Ready for Review, Approved, Failed, Blocked, and Exported where appropriate. Keep state transitions valid and auditable.
+
+============================================================
+5. AI PROVIDERS: REQUIRED PRODUCT BEHAVIOR
+============================================================
+
+AI Providers must become an automated AI infrastructure and routing manager, not a manual server-administration panel for ordinary users.
+
+The system should hide infrastructure complexity from normal users and manage it automatically wherever technically possible.
+
+5.1 Separate user device from execution environment
+
+Keep these concepts distinct:
+- User device: phone, tablet, or computer used to open CreatorOS.
+- CreatorOS backend host: environment where the application backend is running.
+- Model execution host/runtime: environment where a local model or service actually runs.
+- External provider: cloud API/service that performs a task.
+- Runtime: software used to execute a model or inference service.
+- Model: the actual AI model and its capabilities.
+- Compatibility: whether the model/provider can perform a particular task with the required inputs and outputs.
+
+Do not infer that a model runs on the user's iPhone or personal computer merely because the user opens CreatorOS there.
+Do not assume that the cloud IDE/container can access the user's personal computer.
+A localhost address is relative to the machine/container where the request is executed. A localhost endpoint inside a cloud container is not the user's home computer.
+Detect and report the actual backend/execution environment only where the application has permission and technical access.
+
+5.2 Three interface levels
+
+NORMAL USER VIEW
+Show only what the user needs:
+- whether AI features are available;
+- whether the system is checking, ready, limited, or unavailable;
+- which task types can currently be performed (text, voice, image, transcription, audio);
+- simple explanations when a feature is unavailable;
+- automatic model selection as the default;
+- a clear indication when the user must provide a credential or connect a service.
+
+Do not require ordinary users to select an operating system, GPU, RAM, disk, quantization, runtime, or server profile.
+
+ADVANCED SETTINGS
+For users who intentionally want manual control:
+- manual provider/model override;
+- preferred provider;
+- automatic versus manual routing;
+- optional local service connection;
+- explicit free/paid policy settings;
+- provider-specific configuration that is safe to expose.
+
+TECHNICAL DIAGNOSTICS / ADMIN
+Keep technical details available here:
+- provider endpoints and health checks;
+- runtime and execution host;
+- hardware and resource detection for the actual execution host;
+- OS, RAM, GPU, disk, quantization and model compatibility;
+- API errors, logs, request IDs and latency;
+- rate limits, quota and provider response details;
+- diagnostic export.
+
+Do not delete useful technical features; move them to the appropriate level and simplify the normal user experience.
+
+5.3 Automatic provider/model discovery and routing
+
+Where technically supported, CreatorOS should:
+1. Detect configured providers and reachable execution environments.
+2. Distinguish configured, reachable, authenticated, quota-available, and actually tested providers.
+3. Discover available models and their real capabilities.
+4. Validate that a model supports the task, language, input format, output format, and required quality.
+5. Check whether the provider is free, paid, trial-based, or subject to a quota.
+6. Check rate limits and known free-tier restrictions.
+7. Select a compatible free option automatically by default.
+8. Allow manual override in Advanced Settings.
+9. Monitor provider failures, latency, quota, and availability.
+10. Retry transient errors safely, with bounded retries and backoff.
+11. Avoid repeatedly selecting a provider that is currently unavailable or rate-limited.
+12. Record which provider/model produced each artifact.
+13. Explain why a provider was selected or rejected in diagnostics.
+
+Automatic routing must be task-specific. A text model must not be treated as an image generator or TTS provider merely because it is available. A model registry entry is not proof that the service is reachable or usable.
+
+5.4 Strict zero-cost policy for this recovery phase
+
+- Prefer genuinely free and open-source solutions where realistic.
+- Hosted free tiers may be used only when their current limits and configuration are known.
+- Never silently call a paid API.
+- Never silently switch to a paid fallback.
+- Never trigger billing by automatically enabling a paid service.
+- If only paid providers are available for a task, mark that task BLOCKED and explain the options. Wait for explicit user consent before using a paid provider.
+- Clearly distinguish free tier, trial credit, open-source/self-hosted, and paid service.
+- Do not claim that a service is free without checking current provider terms and limits.
+- If a required API key or permission is missing, identify the exact provider, the purpose of the credential, and where the user must enter it. Do not ask the user to paste secrets into logs or reports.
+
+5.5 Local runtimes and remote services
+
+- Detect local runtimes only when the backend can actually reach them.
+- If a local runtime is offline or inaccessible, report it as unavailable; do not simulate connectivity.
+- Explain that a local runtime may require installation, a reachable network endpoint, or an explicitly configured secure connection.
+- Public URLs/tunnels are optional advanced setup, not mandatory normal-user steps.
+- Do not assume Ollama, ComfyUI, a TTS server, or any other runtime is installed or connected until verified.
+- Do not tell the user to configure hardware belonging to their phone if the model actually runs on a remote backend.
+- Do not expose private endpoints or credentials in user-facing exports.
+
+5.6 Provider/model registry
+
+Inspect the existing registry and its source of truth before modifying it.
+Preserve useful model/provider metadata and IDs.
+Identify stale, duplicate, unsupported, or misleading records.
+Do not delete registry records merely because a provider is currently offline.
+Separate model metadata from live connection status.
+Represent statuses accurately, for example:
+- configured;
+- detected;
+- reachable;
+- authenticated;
+- capability verified;
+- live generation tested;
+- rate-limited;
+- unavailable;
+- requires user configuration.
+
+5.7 Provider diagnostics report
+
+Add or repair a dedicated diagnostic report within AI Providers, with TXT export.
+
+The report must be separate from the global CreatorOS technical audit and must include:
+- timestamp and environment;
+- provider inventory;
+- models and supported task types;
+- connection/health/authentication status;
+- live test result by task;
+- free/paid classification and known limitations;
+- quota/rate-limit information when available;
+- latency and error category;
+- content-type and response parsing results;
+- artifact decoding and storage verification;
+- model attribution;
+- routing decision and reason;
+- missing credentials/configuration, without secret values;
+- recommended next action.
+
+Never present a registry-only or synthetic test as a live generation test.
+
+============================================================
+6. REAL PROVIDER AND API VALIDATION
+============================================================
+
+For each configured or newly discovered provider/model, validate the complete request/response path where credentials and access are available.
+
+Required checks:
+1. Configuration completeness.
+2. Endpoint reachability.
+3. Authentication status.
+4. Provider health/status where available.
+5. Model existence and availability.
+6. Capability match for the intended task.
+7. Small real generation request for the task.
+8. HTTP status and response content type.
+9. Correct handling of JSON, binary, streaming, or other documented response formats.
+10. Safe parsing and useful handling of malformed responses.
+11. Correct decoding of generated audio/image/text.
+12. Correct MIME type, file extension, and file signature where applicable.
+13. Artifact persistence to the expected storage location.
+14. Database metadata consistency with the stored file.
+15. Artifact can be opened/read/played by the consuming module.
+16. Latency, quota, rate limits, retries, and error reporting.
+17. Free/paid status and relevant terms/usage restrictions.
+
+HTML returned where JSON is expected must be handled as an explicit protocol/content-type error. Do not pass HTML to JSON parsing and then hide the real failure behind a generic message such as “server not responding.”
+
+Use clear error categories:
+- network/connection;
+- DNS/TLS;
+- authentication/authorization;
+- provider unavailable;
+- model unavailable;
+- unsupported capability;
+- quota/rate limit;
+- invalid request;
+- unexpected content type;
+- malformed response;
+- decoding/format error;
+- storage error;
+- timeout;
+- internal application error.
+
+Never log secrets or full credential-bearing request headers.
+
+============================================================
+7. PROJECT CREATION, DATABASE, STORAGE, AND LIBRARY
+============================================================
+
+Before changing storage, establish the actual source of truth.
+
+7.1 Project creation
+- Reproduce new project creation through the real UI.
+- Verify form validation, request payload, API route, database write, returned project ID, navigation, and persistence after refresh/restart where possible.
+- Ensure a newly created project is visible and can be opened.
+- Check whether project creation fails because of frontend validation, backend response format, database state, storage, or navigation.
+- Do not create fake success states.
+
+7.2 Database and persistence
+- Identify the active database and storage paths from runtime configuration.
+- Verify that the UI, API, background jobs, and audit tools use the same intended data source.
+- Check for duplicate/stale database files, inconsistent mounts, wrong working directories, and mismatched storage roots.
+- Compare database records with actual files on disk.
+- Do not assume historical counts are current.
+- Report counts separately for Projects, Artifacts, Media Files, Jobs, and Backups.
+- Preserve existing records while investigating discrepancies.
+
+7.3 Media and artifact integrity
+For each relevant record, verify:
+- record ID;
+- project association;
+- artifact/media type;
+- file path or storage reference;
+- file existence;
+- file size;
+- MIME/content type;
+- file signature/decodability;
+- duration/dimensions where applicable;
+- whether the artifact is referenced by a project/module;
+- whether it can be recovered from a backup or another known location.
+
+Classify missing references carefully:
+- valid;
+- missing file;
+- invalid path;
+- duplicate;
+- orphan file;
+- recoverable;
+- unrecoverable only after checking all authorized recovery sources;
+- unknown/not yet classified.
+
+Do not label data permanently lost until the configured storage locations and available backups have been checked.
+
+7.4 Library behavior
+- Verify that deletion persists after refresh and restart.
+- Investigate why deleted projects or media may reappear.
+- Separate Projects, Media Files, Artifacts, and Backups.
+- If a Clear Library function exists or is requested in the current implementation, verify its scope.
+- Clear Library must not silently delete Projects, settings, providers, or backups.
+- Any operation deleting media/artifacts must show the exact scope and require explicit confirmation.
+- Check dependencies before deleting files referenced by projects or artifacts.
+- Do not perform a real destructive cleanup during this recovery task without explicit user approval.
+
+============================================================
+8. BACKGROUND JOBS, RETRIES, AND RECOVERY
+============================================================
+
+Inspect the job queue and generation orchestration.
+
+Required behavior:
+- persistent job identity and status;
+- saved input payload or reproducible job parameters;
+- progress per scene/item;
+- bounded retries for transient failures;
+- provider-aware rate-limit handling;
+- correct Retry-After/backoff behavior;
+- no infinite retry loops;
+- no duplicate output on retry;
+- resume or clearly mark interrupted jobs after restart;
+- idempotent completion and handoff;
+- visible failed/partial states;
+- useful logs correlated by project, module, job, and request ID.
+
+A server restart must not silently convert incomplete work into success or permanently lose all information needed to explain the interruption.
+
+For partially completed batch jobs, preserve successful outputs and retry only failed/missing items where safe.
+
+============================================================
+9. MODULE-SPECIFIC RECOVERY AND ACCEPTANCE CRITERIA
+============================================================
+
+STAGE 0 — INVENTORY, BACKUP, AND BASELINE
+
+Tasks:
+- Inspect current project structure, module boundaries, contracts, routes, services, provider adapters, database, storage, jobs, logs, and UI entry points.
+- Identify the active runtime environment.
+- Create or verify a safe backup/recovery point before data-affecting operations.
+- Run the current global audit and save its raw output.
+- Reproduce the user-reported errors where possible.
+- Establish baseline counts and statuses for projects, artifacts, media, jobs, providers, and backups.
+
+Acceptance:
+- Current source of truth documented.
+- No user data modified or deleted.
+- Baseline report distinguishes verified facts from historical assumptions.
+- All known blockers listed with evidence.
+
+STAGE 1 — AI PROVIDER INFRASTRUCTURE AND API RECOVERY
+
+Tasks:
+- Trace each module's AI request from UI to backend route, service, adapter, provider, response parser, and artifact persistence.
+- Reproduce HTML-instead-of-JSON and server-not-responding symptoms.
+- Verify actual provider connectivity and authentication.
+- Test real free/zero-cost providers for each supported task where available.
+- Identify missing configuration or quota blockers.
+- Repair the smallest root causes.
+- Implement or repair provider health/capability status and task-specific routing.
+- Ensure no paid fallback is used.
+
+Acceptance:
+- Every provider status is evidence-based.
+- At least one real task generation passes for each task type claimed as available.
+- Unavailable task types are clearly BLOCKED with the exact reason.
+- Unexpected response content types produce clear errors.
+- No secret values are exposed.
+- No paid calls are made.
+
+STAGE 2 — PROJECT CREATION AND DATA/STORAGE INTEGRITY
+
+Tasks:
+- Test new project creation through the UI.
+- Verify persistence and navigation.
+- Verify active database/storage source of truth.
+- Reconcile database records and physical files.
+- Investigate deleted records reappearing.
+- Inspect interrupted jobs and artifact references.
+- Preserve all existing data.
+
+Acceptance:
+- A new test project can be created, reopened, and remains after refresh.
+- Project ID and stored data are consistent.
+- Media/artifact integrity report is evidence-based.
+- No destructive cleanup is performed.
+- Any unresolved data issue is clearly classified.
+
+STAGE 3 — AI STORY LAB
+
+Tasks:
+- Test real generation using user-provided topic, idea, description, target audience, emphasis, genre, language, and desired duration/length.
+- Verify the model actually uses the submitted inputs.
+- Test generation from scratch and topic/idea-based generation.
+- Test script versions and scene structure.
+- Verify scene IDs/order and shared project context.
+- Verify errors, quota handling, and recovery.
+- Preserve existing working Story Lab behavior.
+
+Acceptance:
+- A real script is generated from the submitted inputs.
+- The output is coherent, correctly structured, and saved as a version.
+- Scene IDs and ordering are stable.
+- User can review/edit/select/confirm.
+- Unconfirmed output is not passed downstream.
+
+STAGE 4 — VOICE STUDIO
+
+Tasks:
+- Test the full script-to-audio path with a small real script and then a multi-scene script.
+- Verify every scene is processed or explicitly marked failed.
+- Inspect provider output format and actual audio bytes.
+- Validate WAV/PCM encoding, sample rate, bit depth, channels, duration, MIME type, and file signature.
+- Test audio playback independently from the browser UI and inside the application.
+- Compare generated audio before/after any conversion/resampling step.
+- Verify batch processing, retries, partial completion, and resume behavior.
+- Ensure no successful scene is needlessly regenerated.
+- Verify voice settings and selected language are respected.
+
+Acceptance:
+- Every required scene has a valid, intelligible audio artifact or a clearly reported failure.
+- Audio is not ultrasonic/distorted due to incorrect encoding or playback.
+- Combined narration is playable and correctly ordered.
+- Metadata matches the actual file.
+- User can review and confirm the audio output.
+- Only confirmed audio is handed off.
+
+STAGE 5 — VISUAL STUDIO
+
+Tasks:
+- Test real image generation for multiple distinct scenes.
+- Verify prompts include the correct scene content, character/location details, genre, atmosphere, and visual style.
+- Verify scene IDs, ordering, and image mapping end-to-end.
+- Inspect returned image bytes, decoding, file format, storage, and metadata.
+- Test continuity constraints where supported.
+- Test partial failure and retry behavior.
+- Do not use generic placeholder imagery as successful output.
+
+Acceptance:
+- Each tested scene receives a real image that corresponds to its scene description.
+- Each image is associated with the correct scene ID.
+- Images can be opened and used by the Producer.
+- Failures are visible and retryable.
+- User can review and confirm the visual set.
+
+STAGE 6 — SUBTITLE STUDIO (OPTIONAL)
+
+Tasks:
+- Verify subtitles can be enabled or disabled.
+- When enabled, generate or import subtitles from approved script/audio/timing data.
+- Validate timestamps, language, ordering, and subtitle file format.
+- Confirm subtitle appearance is configurable and does not default to full-screen text.
+- Verify disabled subtitles do not block production.
+
+Acceptance:
+- Subtitle-enabled path produces a valid synchronized subtitle artifact.
+- Subtitle-disabled path proceeds without a subtitle artifact.
+- No subtitle artifact is handed off unless confirmed.
+
+STAGE 7 — AI PRODUCER AND REAL VIDEO EXPORT
+
+Tasks:
+- Verify the Producer receives approved inputs from the correct project.
+- Verify scene order and image/audio association.
+- Calculate/validate scene durations and narration synchronization.
+- Implement actual composition using the available rendering pipeline (for example, FFmpeg if already available and suitable).
+- Support transitions and minimal image movement/effects where technically supported.
+- Mix narration with background music, ambience, and sound effects when valid assets are available.
+- Respect audio levels and avoid clipping.
+- Include subtitles only when enabled and approved.
+- Produce an actual MP4 file, not a placeholder or simulated result.
+- Validate output using media probing and actual playback.
+- Verify final file registration and physical storage.
+
+Acceptance:
+- A playable MP4 is generated from real approved Story Lab, Voice Studio, and Visual Studio outputs.
+- Scene order, narration, and images match.
+- Audio is intelligible and correctly mixed.
+- Optional subtitles behave correctly.
+- The final MP4 exists at the registered path, has valid metadata, and can be previewed.
+- Export is not marked successful if rendering or file validation fails.
+
+STAGE 8 — PIPELINE HANDOFF AND END-TO-END TEST
+
+Tasks:
+- Trace actual state transitions and handoff events across modules.
+- Find why the user may be blocked despite green status indicators.
+- Ensure the backend is the source of truth for approval and readiness.
+- Verify required artifact sets and optional dependencies.
+- Test duplicate prevention, retries, refresh, and interrupted jobs.
+- Run one isolated TEST project through the full production pipeline.
+
+Acceptance:
+- New project creation succeeds.
+- Story Lab produces and confirms a real script.
+- Voice Studio produces and confirms real audio.
+- Visual Studio produces and confirms scene-matched images.
+- Subtitle Studio is tested both enabled and disabled, if available.
+- AI Producer creates a real MP4.
+- Final preview/export works.
+- Every handoff is based on approved, validated artifacts.
+- UI status matches backend status.
+- The end-to-end run includes evidence and real artifact IDs/paths.
+
+STAGE 9 — AI PROVIDERS USER EXPERIENCE SIMPLIFICATION
+
+Tasks:
+- Separate normal user, advanced, and technical diagnostics views.
+- Keep ordinary users away from OS/hardware/quantization/runtime setup unless they intentionally open advanced diagnostics.
+- Make automatic task-specific provider/model routing the default.
+- Show simple availability and actionable messages.
+- Keep technical details and diagnostic export available.
+- Preserve useful provider/model registry information and internal functionality.
+- Do not perform a broad redesign of the rest of CreatorOS.
+
+Acceptance:
+- An ordinary user can understand whether AI generation is available without configuring server infrastructure.
+- Automatic routing works for tested tasks.
+- Advanced users can still inspect/override supported settings.
+- Technical diagnostics remain accessible.
+- No useful registry data or working integration is lost.
+
+STAGE 10 — REGRESSION, FINAL AUDIT, AND REPORTS
+
+Tasks:
+- Re-run all relevant existing tests.
+- Re-run real provider tests and the end-to-end test.
+- Check for regressions in Stage 1 interface, Stage 2 persistence/navigation, Story Lab, Voice Studio, and other previously working functionality.
+- Verify no unexpected paid API use.
+- Verify data integrity and job recovery.
+- Produce a final technical report.
+
+Acceptance:
+- Report includes PASS/FAIL/BLOCKED/NOT TESTED/WARNING for each stage and criterion.
+- Include actual evidence: relevant logs, request/job IDs, project/artifact IDs, file paths, media metadata, provider/model attribution, and test outputs.
+- Clearly separate live tests from synthetic/unit tests.
+- List unresolved issues, their impact, and exact next actions.
+- Do not claim overall success if a critical stage is BLOCKED or NOT TESTED.
+
+============================================================
+10. REQUIRED NEGATIVE AND EDGE-CASE TESTS
+============================================================
+
+Run safe tests in an isolated test project. Do not damage real user projects.
+
+1. Attempt handoff with an unapproved artifact: it must be blocked.
+2. Attempt handoff with a missing required artifact: it must be blocked with a clear explanation.
+3. Disable subtitles: Producer must continue without subtitles.
+4. Enable subtitles: Producer must use only valid approved subtitle output.
+5. Simulate or safely reproduce provider quota/rate-limit response: retry/backoff must be bounded and understandable.
+6. Return an unexpected HTML response where JSON is expected: show a protocol/content-type error, not a misleading generic success.
+7. Simulate a transient provider/network failure: job must not be marked complete.
+8. Interrupt/restart a safe test job: state must recover or be clearly marked interrupted with actionable recovery.
+9. Retry a failed scene: successful scenes must not be duplicated unnecessarily.
+10. Repeat a handoff action: no duplicate downstream artifact/job should be created.
+11. Refresh the application during a job: persisted state must remain consistent.
+12. Delete a test item through the UI: verify persistence after refresh/restart, without touching user data.
+13. Test invalid/corrupt audio and image responses: decoding/storage must fail visibly.
+14. Test a final MP4 whose database record exists but physical file is missing: preview/export must report failure, not success.
+15. Test a project with valid Story Lab output but no Voice/Visual outputs: Producer must block with exact missing inputs.
+
+Synthetic tests may be used to validate individual logic branches, but they do not replace real end-to-end tests.
+
+============================================================
+11. CROSS-MODULE CONTEXT AND MODEL COOPERATION
+============================================================
+
+CreatorOS must support different models/providers for different tasks while maintaining one coherent project.
+
+Examples:
+- one model/provider for research and script writing;
+- another for voice/TTS;
+- another for scene image generation;
+- another for transcription/subtitles;
+- a separate rendering engine for final composition.
+
+This is acceptable and desirable when each selected provider is genuinely capable of its assigned task.
+
+Requirements:
+- All modules read the same approved project context and stable artifact contracts.
+- Each module receives only the information it needs, with stable IDs and versions.
+- Model/provider changes must not break project continuity.
+- The system must preserve story facts, characters, locations, scene order, language, genre, and visual/audio direction across modules.
+- Each generated artifact must record its provider/model attribution where available.
+- The application must validate outputs before handoff.
+- Do not assume that using one provider for all modules creates better coherence.
+- Do not allow independent providers to invent conflicting project facts without validation against the approved source of truth.
+
+============================================================
+12. COST, LICENSING, AND MODEL SELECTION
+============================================================
+
+For every proposed provider/model:
+- identify task capability;
+- supported languages;
+- input/output formats;
+- availability and access requirements;
+- free-tier status or self-hosting requirements;
+- known rate limits and quotas;
+- quality limitations;
+- latency;
+- licensing and commercial-use restrictions where verifiable;
+- whether credentials are required;
+- whether it can be tested in the current environment.
+
+Do not assume an open-source model is automatically free to operate in a hosted environment. Compute, hosting, storage, and API access may still cost money.
+
+Do not assume a free trial is a permanent free tier.
+Do not recommend hardware-intensive local models without checking the actual execution host and user setup requirements.
+If a promising alternative cannot be configured or tested in the current environment, mark it as a recommendation requiring user action, not as an available integration.
+
+============================================================
+13. REPORTING FORMAT
+============================================================
+
+Produce two distinct reports:
+
+A. GLOBAL CREATOROS TECHNICAL RECOVERY REPORT
+Include:
+- executive summary;
+- verified current architecture and environment;
+- baseline data/storage inventory;
+- issue register with severity and root cause;
+- stage-by-stage status;
+- code areas changed;
+- tests executed and evidence;
+- provider/model matrix;
+- module contract and handoff results;
+- project/media/job integrity;
+- end-to-end test evidence;
+- regressions;
+- remaining blockers;
+- rollback/recovery notes.
+
+B. AI PROVIDERS DIAGNOSTIC REPORT
+Include:
+- provider/model inventory;
+- task capability matrix;
+- reachability/authentication/health;
+- real generation test results;
+- content-type and parsing results;
+- decoding and storage results;
+- free/paid/quota information;
+- routing choices and reasons;
+- missing configuration;
+- recommended next actions.
+
+Both reports must mask secrets. The AI Providers report must be exportable as TXT from its own section.
+
+============================================================
+14. EXECUTION DISCIPLINE
+============================================================
+
+- Work sequentially through the stages.
+- Do not start by changing every module at once.
+- Do not skip diagnosis and go directly to speculative fixes.
+- Do not stop after producing a list of possible causes; reproduce and verify them where possible.
+- Do not treat a green dashboard as proof.
+- Do not mark an untested feature as fixed.
+- Do not hide blocked external dependencies.
+- Do not automatically enable paid services.
+- Do not delete data to make audit counts look clean.
+- Do not replace the application architecture.
+- Keep changes minimal, traceable, reversible, and tested.
+- After each stage, provide a concise result and evidence before proceeding.
+- If a stage is blocked by a missing credential, inaccessible service, quota, or environment limitation, state exactly what is needed and pause that dependent work. Continue only with independent safe tasks.
+- If the current Google AI Studio session runs out of tokens or is interrupted, preserve a clear checkpoint containing: completed stages, current stage, files changed, tests run, unresolved failures, and exact next action. Resume from that checkpoint without restarting completed work.
+
+============================================================
+15. EXPLICITLY OUT OF SCOPE FOR THIS RECOVERY
+============================================================
+
+Do not add or implement the following during this recovery task:
+- public commercial website;
+- subscriptions or payment processing;
+- admin analytics dashboard;
+- YouTube channel analytics;
+- automatic YouTube publishing or OAuth workflows;
+- new marketing features;
+- unrelated visual redesign;
+- new modules not required for the current production pipeline.
+
+These may be considered later, after the existing production workflow is stable.
+
+============================================================
+16. FINAL DEFINITION OF DONE
+============================================================
+
+CreatorOS recovery is complete only when all of the following are true:
+
+1. Existing interface, persistence, navigation, and architecture foundations remain intact.
+2. New project creation works through the actual UI and persists correctly.
+3. AI Providers accurately detects and reports usable services and routes tasks without requiring ordinary users to manage infrastructure.
+4. The default provider policy is free-first and never silently uses paid services.
+5. Story Lab produces a real, valid, reviewable script using the user's inputs.
+6. Voice Studio produces intelligible, correctly encoded audio for all required scenes, or clearly reports specific failures.
+7. Visual Studio produces scene-corresponding images associated with the correct scene IDs.
+8. Subtitle Studio works when enabled and does not block the pipeline when disabled.
+9. AI Producer composes a real, playable MP4 from approved artifacts.
+10. Approval and handoff rules are enforced by backend truth, not just frontend status.
+11. Jobs, retries, and partial failures are handled without silent data loss or duplicate outputs.
+12. Database records and physical media files are consistent, with unresolved discrepancies clearly reported.
+13. The full pipeline has passed a real end-to-end test on an isolated test project.
+14. Regression tests confirm that previously working functionality has not been broken.
+15. Global and AI Providers diagnostic reports are available, evidence-based, and contain no secrets.
+
+If one or more of these conditions cannot be met because of an external limitation, do not claim full completion. Mark the exact item BLOCKED, explain why, and identify the minimum action required to unblock it.
+
+END OF TASK

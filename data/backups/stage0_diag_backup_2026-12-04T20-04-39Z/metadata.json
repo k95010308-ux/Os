@@ -1,0 +1,6 @@
+{
+  "name": "Creator OS",
+  "description": "Modular YouTube video production platform with workflow engine, AI provider routing, real FFmpeg rendering, and technical auditing.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

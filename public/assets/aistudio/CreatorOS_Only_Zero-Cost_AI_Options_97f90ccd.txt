@@ -1,0 +1,302 @@
+CREATOROS — ONLY ZERO-COST AI OPTIONS
+Revised requirement: exclude paid APIs and paid subscriptions
+
+PURPOSE
+This document defines a zero-mandatory-spend approach for CreatorOS. The user requires genuinely free options. Do not treat a free trial, temporary credit, promotional quota, or paid API with a free allowance as a dependable free solution.
+
+NON-NEGOTIABLE COST RULES
+1. Do not integrate paid APIs as required dependencies.
+2. Do not automatically call a paid provider, even as fallback.
+3. Do not require a subscription to use a core module.
+4. Prefer locally hosted/open-weight models and free open-source software.
+5. “Free model weights” does not mean zero operating cost: local inference still uses the user’s computer, electricity, storage and potentially GPU hardware.
+6. A hosted free tier may be listed only as OPTIONAL and must be labelled quota-limited, subject to change, and not guaranteed.
+7. Before integrating any model, verify its current model licence, commercial-use terms, language support, hardware requirements and whether the weights can actually be downloaded and run locally.
+8. If no suitable zero-cost option is available, tell the user. Do not silently substitute a paid service.
+
+IMPORTANT DISTINCTION
+There are two kinds of zero-cost options:
+A. Local execution: no per-request API bill or subscription, but requires compatible hardware.
+B. Hosted free tier: no charge within a provider’s current limits, but quotas and availability can change. It must never be the only implementation path.
+
+MODULE 1 — AI STORY LAB
+Tasks:
+- Generate ideas, concepts and scripts
+- Develop story structure and scenes
+- Analyze genre, audience, atmosphere and narrative consistency
+- Rewrite and review scripts
+- Analyze supplied competitor/video information
+
+Free/local model candidates:
+- Qwen family instruct models
+- DeepSeek distilled/open-weight models, subject to the specific model licence
+- Llama open-weight models, subject to the specific model licence
+- Other compatible downloadable models from Hugging Face
+
+Free local runtime candidates:
+- Ollama
+- llama.cpp
+- LM Studio
+
+Architecture:
+TextGenerationProvider
+ReasoningProvider
+ContentAnalysisProvider
+
+The module must work with a locally hosted model endpoint. Do not make a paid cloud API mandatory.
+
+MODULE 2 — VOICE STUDIO
+Tasks:
+- Receive the full approved script and scene list from Story Lab
+- Automatically detect all scenes requiring voiceover/narration
+- Generate voiceover audio for every detected scene in full, not only a subset
+- Verify that every scene requiring narration has a valid, corresponding audio file before proceeding
+- Track and display per-scene generation status: pending (очікує), generating (генерyється), ready (готова), error (помилка)
+- Support interruption and recovery: resume generation from the first unfinished or failed scene without regenerating already completed scenes
+- Allow manual re-generation (re-voicing) of any individual scene without resetting other completed scenes
+- Text-to-speech synthesis
+- Voice/style selection
+- Expressive narration where supported
+- Pauses, pronunciation and pacing control
+- Timing adaptation to the target duration
+
+Free/local model candidates:
+- Kokoro
+- Piper (use the maintained successor/project and verify voice-model licences)
+- Qwen3-TTS (verify hardware requirements and the licence of the exact release)
+- Other genuinely downloadable, locally runnable TTS models with compatible licences
+
+Architecture:
+TextToSpeechProvider
+VoiceProvider
+SpeechTimingProvider
+SceneVoiceBatchManager (handles full-script scene parsing, state persistence, resume-on-interruption, completeness verification, and single-scene regeneration)
+
+Workflow & State Rules:
+- Voice Studio must ingest the complete approved script from Story Lab and map every voiceover-enabled scene to a deterministic scene ID and output audio artifact.
+- Generation state and completed scene audio files must be persisted immediately after each scene finishes so local execution interruptions do not lose progress.
+- Completion check must validate that 100% of voiceover scenes have non-empty, readable audio files before passing assets to AI Producer.
+- Do not promise that every model supports Ukrainian or the same voice quality. Check language/voice support before offering it in the UI.
+- Preserve the existing working Voice Studio implementation unless the user approves a change.
+
+MODULE 3 — VISUAL STUDIO
+Tasks:
+- Generate scene-specific images
+- Maintain character/location/style consistency
+- Create variations and edit images
+
+Free/local candidates:
+- FLUX.1-schnell (verify the exact model licence and usage terms)
+- Stable Diffusion XL and compatible community checkpoints (each checkpoint has its own licence)
+- Other downloadable open-weight image models after licence and hardware verification
+
+Free local runtime/tool candidates:
+- ComfyUI
+- Hugging Face Diffusers
+- Stable Diffusion-compatible local runtimes
+
+Architecture:
+ImageGenerationProvider
+ImageEditingProvider
+VisualConsistencyProvider
+
+Visual Director Agent must analyze the approved Story Lab concept, script, scenes, characters, locations, events, genre and atmosphere. It must create a detailed prompt for each individual scene. Generic unrelated backgrounds are unacceptable.
+
+Do not treat a free web demo as a dependable production provider. Local generation is the preferred zero-recurring-cost path, subject to hardware capability.
+
+MODULE 4 — SUBTITLE STUDIO
+Tasks:
+- Speech-to-text
+- Transcription
+- Word/segment timestamps
+- Subtitle segmentation and synchronization
+
+Free/local candidates:
+- Whisper
+- Faster-Whisper
+- whisper.cpp
+
+Architecture:
+SpeechToTextProvider
+TimestampProvider
+SubtitleSegmentationProvider
+
+The module remains optional. If subtitles are disabled, the main production workflow must continue normally.
+
+MODULE 5 — AI PRODUCER
+AI Producer must create a full intelligent edit, not merely concatenate files.
+
+Inputs:
+- Approved Story Lab concept, script and scene structure
+- Voice track and timing
+- Visual assets
+- Music, ambience and SFX
+- Subtitles if enabled
+- User settings, target duration and output format
+
+Free/local reasoning candidates:
+- A compatible local Qwen instruct model
+- A compatible local Llama model
+- A compatible local DeepSeek distilled model
+Select only after checking hardware and licence.
+
+Free editing/rendering tools:
+- FFmpeg
+- A CreatorOS timeline/composition engine built on free tools
+- Other locally executable, genuinely free rendering components after licence review
+
+Architecture:
+ProducerReasoningProvider
+EditPlanProvider
+TimelineEngine
+RenderEngine
+AudioMixEngine
+
+AI Producer must generate an edit plan describing:
+- Scene order and duration
+- Visual selection and timing
+- Transitions
+- Effects and animations
+- Zoom/pan and motion treatment
+- Narration synchronization
+- Music and ambience timing
+- SFX placement
+- Audio levels, fades and mixing
+- Subtitle timing when enabled
+- Pacing based on genre, atmosphere and story
+
+The rendering engine executes the plan. It must preserve job state, support interruption/recovery and not depend on keeping the browser open.
+
+Do not require a paid video-generation API. If a task cannot be completed locally with the available resources, explain the limitation and offer a reduced-cost/free workflow.
+
+MODULE 6 — MUSIC / AMBIENCE / SFX
+Tasks:
+- Generate or select background music
+- Generate ambience and sound effects
+- Match sound to story mood and scene timing
+
+Free/local candidates:
+- ACE-Step (verify the exact release licence and hardware requirements)
+- Other downloadable music/audio generation models only after licence review
+- Freely licensed sound libraries can be used as a non-generative fallback, with attribution/usage terms tracked
+
+Architecture:
+MusicGenerationProvider
+AmbienceProvider
+SFXProvider
+AudioSelectionProvider
+
+Do not rely on a paid music-generation API. Track the source and licence of every imported/generated audio asset.
+
+MODULE 7 — THUMBNAIL STUDIO
+Tasks:
+- Thumbnail generation and variations
+- Image editing
+- Composition and layout assistance
+
+Free/local candidates:
+- Reuse the approved local image-generation providers from Visual Studio
+- ComfyUI / Diffusers-compatible workflows
+- Local text model for thumbnail concepts and copy
+
+Architecture:
+ThumbnailGenerationProvider
+ImageEditingProvider
+LayoutAnalysisProvider
+
+Do not duplicate separate paid image subscriptions for thumbnails.
+
+MODULE 8 — METADATA STUDIO
+Tasks:
+- Titles, descriptions, tags and hashtags
+- SEO-oriented suggestions
+- Multiple variants and quality checks
+
+Free/local candidates:
+- Reuse the local text models available to Story Lab
+- Qwen, Llama or DeepSeek-compatible instruct models, after licence verification
+
+Architecture:
+MetadataGenerationProvider
+SEOAnalysisProvider
+
+Do not require a separate paid model for metadata generation.
+
+MODULE 9 — YOUTUBE AUDITOR / CHANNEL ANALYTICS
+Tasks:
+- Analyze channel/video data supplied to CreatorOS
+- Detect patterns and summarize performance
+- Review titles, descriptions and thumbnails
+- Generate recommendations
+
+Free/local candidates:
+- Reuse the local text/reasoning models available to Story Lab
+- Local analysis code for calculations and structured metrics
+
+Architecture:
+ChannelDataProvider
+AnalyticsEngine
+ReasoningProvider
+ReportGenerationProvider
+
+Important: AI models should interpret data collected through authorized sources. The AI model itself must not be treated as the data source. Any external YouTube API quota, account requirement or service restriction must be disclosed and checked separately.
+
+CENTRAL ZERO-COST PROVIDER ARCHITECTURE
+
+Create a central Provider Registry and Router with task interfaces:
+- TextGenerationProvider
+- TextToSpeechProvider
+- ImageGenerationProvider
+- SpeechToTextProvider
+- MusicGenerationProvider
+- SoundEffectProvider
+- VideoRenderProvider
+
+Each module depends on an interface, not on a specific model.
+
+Provider entry fields:
+- Provider/model name
+- Task type
+- Local or hosted execution
+- Downloadable weights availability
+- Licence and commercial-use restrictions
+- Language support
+- Hardware requirements
+- Memory/storage requirements
+- Quality and speed notes
+- Free/paid status
+- If hosted: quota and expiry/availability notes
+- Current health/status
+
+ROUTING AND FALLBACK
+1. Prefer a compatible local zero-recurring-cost provider.
+2. Optional hosted free tiers may be used only when explicitly enabled by the user.
+3. Never use a paid endpoint automatically.
+4. If a provider fails, try another approved zero-cost provider only.
+5. If no free provider is available, stop and explain the limitation.
+6. Preserve prompts, settings, task state and completed artifacts during failures.
+7. Record the exact model/version used for each artifact.
+8. Keep provider-specific code inside adapters.
+9. Do not promise unlimited usage from a free hosted tier.
+10. The user must be able to disable hosted providers entirely.
+
+HARDWARE AND FEASIBILITY CHECK
+Before selecting local models for implementation:
+- Detect or ask for the target machine’s operating system, CPU, RAM, GPU and available VRAM/storage.
+- Estimate whether the selected model can run on that hardware.
+- Offer smaller/quantized models where suitable.
+- Do not assume that the Google AI Studio development environment provides permanent free inference or background rendering.
+- Do not assume that the user’s phone can run large image, audio or language models locally.
+- Separate CreatorOS development environment from the machine/server that will execute local inference and video rendering.
+
+IMPLEMENTATION ORDER
+1. Build provider interfaces and registry first.
+2. Add one verified free/local provider per task type.
+3. Test quality, language support, performance and hardware needs.
+4. Add alternative free/local providers.
+5. Add optional hosted free tiers only if the user wants them.
+6. Test provider failure, fallback, cancellation and recovery.
+7. Confirm that the complete workflow works without a paid API or subscription.
+
+FINAL ACCEPTANCE CRITERIA
+CreatorOS must be able to run its supported core workflow without mandatory paid AI APIs or subscriptions, using compatible local models and free software. Any feature that cannot realistically run on the available hardware must be clearly identified as requiring different hardware or an explicitly approved optional service. No paid provider may be called without the user’s explicit consent.
